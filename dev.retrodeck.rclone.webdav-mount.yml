@@ -1,7 +1,7 @@
 app-id: dev.retrodeck.rclone.webdav-mount
-runtime: org.freedesktop.Platform
-runtime-version: '24.08'
-sdk: org.freedesktop.Sdk
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
 command: mount-webdav.sh
 
 finish-args:
