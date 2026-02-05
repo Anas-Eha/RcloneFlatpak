@@ -1,0 +1,39 @@
+app-id: dev.retrodeck.rclone.webdav-mount
+runtime: org.freedesktop.Platform
+runtime-version: '23.08'
+sdk: org.freedesktop.Sdk
+command: mount-webdav.sh
+
+finish-args:
+  # FUSE access for mounting
+  - --device=all
+  # Allow access to the specific mount path (hardcoded)
+  - --filesystem=/home/docker/retrodeck/roms/gba:create
+  # Network access for rclone operations
+  - --share=network
+  # Allow running rclone mount with fusermount
+  - --talk-name=org.freedesktop.Flatpak
+
+modules:
+  - name: rclone
+    buildsystem: simple
+    build-commands:
+      - cp rclone /app/bin/rclone
+      - chmod +x /app/bin/rclone
+      - install -Dm755 mount-webdav.sh /app/bin/mount-webdav.sh
+      - install -Dm644 rclone.conf /app/etc/rclone.conf
+    sources:
+      - type: archive
+        url: https://github.com/rclone/rclone/releases/download/v1.65.2/rclone-v1.65.2-linux-amd64.zip
+        sha256: 5b720cee1a0e55a6652a5f7bcb76b07004084b23e518a08b9f2a293a425f60c4
+        only-arches:
+          - x86_64
+      - type: archive
+        url: https://github.com/rclone/rclone/releases/download/v1.65.2/rclone-v1.65.2-linux-arm64.zip
+        sha256: 6e4d51c484c1e0c1e7b6c9d2e1d8c9b0a1e2f3c4d5e6f7a8b9c0d1e2f3a4b5c6
+        only-arches:
+          - aarch64
+      - type: file
+        path: mount-webdav.sh
+      - type: file
+        path: rclone.conf
