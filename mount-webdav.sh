@@ -52,9 +52,50 @@ echo "[DEBUG] Checking fusermount..."
 if command -v fusermount &> /dev/null; then
     echo "[DEBUG]   fusermount found at: $(command -v fusermount)"
 else
-    echo "[WARNING] fusermount not found in PATH!"
+    echo "[WARNING] fusermount not found in default PATH!"
     echo "[DEBUG]   PATH: $PATH"
+    echo "[DEBUG]   Searching for fusermount in host locations..."
+    
+    # In Flatpak, host OS is at /run/host
+    for loc in /run/host/usr/bin/fusermount /run/host/bin/fusermount /usr/bin/fusermount /bin/fusermount; do
+        if [ -x "$loc" ]; then
+            echo "[DEBUG]   Found fusermount at: $loc"
+            # Create symlink in /app/bin
+            ln -sf "$loc" /app/bin/fusermount 2>/dev/null || echo "[WARNING] Could not create symlink"
+            export PATH="/app/bin:$PATH"
+            echo "[DEBUG]   Updated PATH: $PATH"
+            break
+        fi
+    done
+    
+    # Final check
+    if command -v fusermount &> /dev/null; then
+        echo "[DEBUG]   fusermount now available: $(command -v fusermount)"
+    else
+        echo "[ERROR] fusermount is required but cannot be found!"
+        echo "[ERROR] Please ensure fuse3 is installed on the host system:"
+        echo "[ERROR]   sudo apt install fuse3  # Debian/Ubuntu"
+        exit 1
+    fi
 fi
+
+# Also check for mount/umount commands
+echo "[DEBUG] Checking mount/umount utilities..."
+for cmd in mount umount; do
+    if command -v $cmd &> /dev/null; then
+        echo "[DEBUG]   $cmd found at: $(command -v $cmd)"
+    else
+        echo "[WARNING] $cmd not found, will try host locations..."
+        # Try to find in host
+        for loc in /run/host/usr/bin/$cmd /run/host/bin/$cmd /usr/bin/$cmd /bin/$cmd; do
+            if [ -x "$loc" ]; then
+                echo "[DEBUG]   Found $cmd at: $loc"
+                ln -sf "$loc" /app/bin/$cmd 2>/dev/null || true
+                break
+            fi
+        done
+    fi
+done
 
 # Check if config file exists
 echo "[DEBUG] Checking rclone configuration..."
@@ -110,11 +151,20 @@ fi
 # Test WebDAV connectivity before mounting
 echo "[DEBUG] Testing WebDAV connectivity..."
 echo "[DEBUG]   Attempting to list remote root..."
-rclone ls "$REMOTE_NAME:" --config /app/etc/rclone.conf --max-depth 1 2>&1 | head -5 | sed 's/^/[DEBUG]     /'
-if [ $? -eq 0 ]; then
+TEST_OUTPUT=$(rclone ls "$REMOTE_NAME:" --config /app/etc/rclone.conf --max-depth 1 2>&1)
+TEST_EXIT_CODE=$?
+echo "$TEST_OUTPUT" | head -5 | sed 's/^/[DEBUG]     /'
+if [ $TEST_EXIT_CODE -eq 0 ]; then
     echo "[DEBUG]   WebDAV connectivity test: SUCCESS"
+    echo "[DEBUG]   Found $(echo "$TEST_OUTPUT" | wc -l) items at remote root"
 else
-    echo "[WARNING] WebDAV connectivity test: FAILED (will try to mount anyway)"
+    echo "[ERROR] WebDAV connectivity test: FAILED"
+    echo "[ERROR]   Error: $TEST_OUTPUT"
+    echo "[ERROR] Cannot proceed with mount. Please check:"
+    echo "[ERROR]   - WebDAV server is running at http://10.10.50.50:9058"
+    echo "[ERROR]   - Username and password are correct"
+    echo "[ERROR]   - Network connectivity to 10.10.50.50:9058"
+    exit 1
 fi
 
 echo "=========================================="

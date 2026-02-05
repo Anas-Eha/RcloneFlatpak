@@ -1,23 +1,28 @@
 app-id: dev.retrodeck.rclone.webdav-mount
 runtime: org.freedesktop.Platform
-runtime-version: '23.08'
+runtime-version: '24.08'
 sdk: org.freedesktop.Sdk
 command: mount-webdav.sh
 
 finish-args:
-  # FUSE access for mounting
+  # FUSE access for mounting (critical for /dev/fuse)
   - --device=all
   # Allow access to the specific mount path (hardcoded)
   - --filesystem=/home/docker/retrodeck/roms/gba:create
+  # Allow access to host fusermount and mount utilities
+  - --filesystem=host-os:ro
   # Network access for rclone operations
   - --share=network
   # Allow running rclone mount with fusermount
   - --talk-name=org.freedesktop.Flatpak
+  # Additional permissions for FUSE
+  - --filesystem=/run/media:ro
 
 modules:
   - name: rclone
     buildsystem: simple
     build-commands:
+      - mkdir -p /app/bin
       - cp rclone /app/bin/rclone
       - chmod +x /app/bin/rclone
       - install -Dm755 mount-webdav.sh /app/bin/mount-webdav.sh
